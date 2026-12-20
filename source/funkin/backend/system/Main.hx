@@ -26,10 +26,7 @@ import openfl.text.TextFormat;
 import openfl.utils.AssetLibrary;
 import sys.FileSystem;
 import sys.io.File;
-#if android
-import extension.androidtools.content.Context;
-import extension.androidtools.os.Build;
-#end
+import lime.system.System as LimeSystem;
 
 #if IMGUI_ENABLED
 import lime.tools.imgui.ImGuiFlags;
@@ -50,9 +47,8 @@ class Main extends Sprite
 	public static var goToCharter:Bool = false;
 
 	public static var scaleMode:FunkinRatioScaleMode;
-	#if !mobile
+	
 	public static var framerateSprite:Framerate;
-	#end
 
 	var gameWidth:Int = 1280; // Width of the game in pixels (might be less / more in actual pixels).
 	var gameHeight:Int = 720; // Height of the game in pixels (might be less / more in actual pixels).
@@ -83,6 +79,13 @@ class Main extends Sprite
 		super();
 
 		instance = this;
+		
+		#if mobile
+		#if android
+		StorageUtil.requestPermissions();
+		#end
+		Sys.setCwd(StorageUtil.getStorageDirectory());
+		#end
 
 		#if IMGUI_ENABLED
 		initImGui();
@@ -104,8 +107,17 @@ class Main extends Sprite
 		});
 		#end
 
-		#if (!mobile && !web)
+		#if android FlxG.android.preventDefaultKeys = [BACK]; #end
+
+		#if !web
 		addChild(framerateSprite = new Framerate());
+		#if mobile
+		// MainState.create() runs while this assignment is still pending (FunkinGame's
+		// constructor creates the first state), so the scale has to be applied here too,
+		// otherwise the overlay stays at scale 1 until the first window resize.
+		framerateSprite.setScale();
+		FlxG.stage.window.onResize.add((w:Int, h:Int) -> framerateSprite.setScale());
+		#end
 		SystemInfo.init();
 		#end
 	}
@@ -172,13 +184,17 @@ class Main extends Sprite
 
 		ModsFolder.init();
 		#if MOD_SUPPORT
-		if (FileSystem.exists("mods/autoload.txt"))
-			modToLoad = File.getContent("mods/autoload.txt").trim();
+		if (FileSystem.exists(#if mobile StorageUtil.getStorageDirectory(true) + #end "mods/autoload.txt"))
+			modToLoad = File.getContent(#if mobile StorageUtil.getStorageDirectory(true) + #end "mods/autoload.txt").trim();
 
 		ModsFolder.switchMod(modToLoad.getDefault(Options.lastLoadedMod));
 		#end
 
 		initTransition();
+		
+		#if mobile
+		LimeSystem.allowScreenTimeout = Options.screenTimeOut;
+		#end
 	}
 
 	public static function applySoundCurve(volume:Float) {
@@ -284,9 +300,9 @@ class Main extends Sprite
 		if (!noCwdFix && !sys.FileSystem.exists('manifest/default.json')) {
 			Sys.setCwd(haxe.io.Path.directory(Sys.programPath()));
 		}
-		#elseif android
-		Sys.setCwd(haxe.io.Path.addTrailingSlash(VERSION.SDK_INT > 30 ? Context.getObbDir() : Context.getExternalFilesDir()));
-		#elseif (ios || switch)
+		/*#elseif android
+		Sys.setCwd(haxe.io.Path.addTrailingSlash(VERSION.SDK_INT > 30 ? Context.getObbDir() : Context.getExternalFilesDir()));*/
+		#elseif switch
 		Sys.setCwd(haxe.io.Path.addTrailingSlash(openfl.filesystem.File.applicationStorageDirectory.nativePath));
 		#end
 	}

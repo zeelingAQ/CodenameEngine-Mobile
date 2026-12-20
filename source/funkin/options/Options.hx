@@ -9,6 +9,10 @@ import lime.tools.imgui.ImGuiFlags;
 import lime.tools.imgui.ImGuiIO;
 #end
 
+#if android
+import android.os.Build.VERSION as AndroidVersion;
+#end
+
 /**
  * The save data of the engine.
  * Mod save data is stored in `FlxG.save.data`.
@@ -64,7 +68,7 @@ class Options
 	@:doNotSave public static inline final maxFrameRate:Int = 240;
 
 	public static var songOffset:Float = 0;
-	public static var framerate:Int = 120;
+	public static var framerate:Int = #if mobile 60 #else 120 #end;
 	// 0 = off, 1 = adaptive, 2 = follow display, 3 = unlimited (no frame rate cap)
 	public static var framePacerMode:Int = 2;
 	public static var gpuOnlyBitmaps:Bool = #if (mac || web) false #else true #end; // causes issues on mac and web
@@ -77,9 +81,23 @@ class Options
 	public static var disabledAddons:Array<String> = [];
 
 	/**
+	 * MOBILE SETTINGS
+	 */
+	#if mobile
+	public static var screenTimeOut:Bool = false;
+	#if android public static var storageType:String = (AndroidVersion.SDK_INT > 30) ? "EXTERNAL" : "EXTERNAL_DATA"; #end
+	#end
+	public static var extraHints:String = "NONE";
+	public static var hitboxPos:Bool = true;
+	public static var hitboxType:String = 'gradient';
+	public static var hitboxAlpha:Int = FlxG.onMobile ? 60 : 0;
+	public static var oldPadTexture:Bool = false;
+	public static var touchPadAlpha:Int = FlxG.onMobile ? 60 : 0;
+	
+	/**
 	 * EDITORS SETTINGS
 	 */
-	public static var intensiveBlur:Bool = true;
+	public static var intensiveBlur:Bool = #if mobile false #else true #end;
 	public static var editorSFX:Bool = true;
 	public static var charterSwapEventSides:Bool = false;
 

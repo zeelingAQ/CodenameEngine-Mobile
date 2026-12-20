@@ -7,6 +7,13 @@ import flixel.input.actions.FlxActionManager;
 import flixel.input.actions.FlxActionSet;
 import flixel.input.gamepad.FlxGamepadInputID;
 import flixel.input.keyboard.FlxKey;
+#if TOUCH_CONTROLS
+import mobile.funkin.backend.system.input.MobileInputID;
+#end
+
+#if !TOUCH_CONTROLS
+typedef MobileInputID = Dynamic;
+#end
 
 enum Control
 {
@@ -204,9 +211,12 @@ class Controls extends FlxActionSet
 	public var gamepadsAdded:Array<Int> = [];
 	public var keyboardScheme:KeyboardScheme = None;
 
+	public static var instance:Null<Controls> = null;
+
 	public function new(name, scheme = None)
 	{
 		super(name);
+		instance = this;
 
 		macro_addKeysToActions();
 
@@ -216,6 +226,12 @@ class Controls extends FlxActionSet
 		setKeyboardScheme(scheme, false);
 	}
 
+	public var touchC(get, never):Bool;
+	
+	@:noCompletion
+	private function get_touchC():Bool
+		return #if TOUCH_CONTROLS Options.touchPadAlpha >= 0.1 #else false #end;
+	
 	public function getActionFromControl(control:Control):FlxAction return macro_getActionFromControl(control);
 
 	public function getKeyName(control:Control, idx:Int = 0):String
@@ -373,6 +389,29 @@ class Controls extends FlxActionSet
 	public inline static function isGamepad(input:FlxActionInput, deviceID:Int)
 	{
 		return input.device == GAMEPAD && (deviceID == FlxInputDeviceID.ALL || input.deviceID == deviceID);
+	}
+	
+	public function getMobileIDFromControl(control:Control):MobileInputID
+	{
+		#if TOUCH_CONTROLS
+		return switch (control)
+		{
+			case UP: MobileInputID.UP;
+			case DOWN: MobileInputID.DOWN;
+			case LEFT: MobileInputID.LEFT;
+			case RIGHT: MobileInputID.RIGHT;
+			case NOTE_UP: MobileInputID.NOTE_UP;
+			case NOTE_DOWN: MobileInputID.NOTE_DOWN;
+			case NOTE_LEFT: MobileInputID.NOTE_LEFT;
+			case NOTE_RIGHT: MobileInputID.NOTE_RIGHT;
+			case ACCEPT: MobileInputID.A;
+			case BACK: MobileInputID.B;
+			case PAUSE: MobileInputID.P;
+			default: MobileInputID.NONE;
+		}
+		#else
+		return null; // jumpscare
+		#end
 	}
 
 	@:nullSafety(Off)

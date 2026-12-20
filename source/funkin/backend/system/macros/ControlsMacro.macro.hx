@@ -20,6 +20,30 @@ class ControlsMacro
 	static var _keySet: Map<String, String> = null;
 	static var _internalMap: Map<String, String> = null;
 
+	/**
+	 * Control -> `MobileInputID` member used by the generated touch helpers.
+	 * Controls that are not listed (RESET, CHEAT, SWITCHMOD, DEV_* ...) have no on-screen
+	 * button and keep their keyboard/gamepad-only behaviour.
+	 */
+	static var _mobileIDMap: Map<String, String> = null;
+
+	static function initMobileIDMap()
+	{
+		_mobileIDMap = [
+			"UP" => "UP",
+			"DOWN" => "DOWN",
+			"LEFT" => "LEFT",
+			"RIGHT" => "RIGHT",
+			"NOTE_UP" => "NOTE_UP",
+			"NOTE_DOWN" => "NOTE_DOWN",
+			"NOTE_LEFT" => "NOTE_LEFT",
+			"NOTE_RIGHT" => "NOTE_RIGHT",
+			"ACCEPT" => "A",
+			"BACK" => "B",
+			"PAUSE" => "P"
+		];
+	}
+
 	public static macro function build(): Array<Field>
 	{
 		var fields = Context.getBuildFields();
@@ -35,7 +59,7 @@ class ControlsMacro
 		_currentGamepadControls = [];
 		_keySet = [];
 		_internalMap = [];
-		var fields = Context.getBuildFields();
+		initMobileIDMap();
 		for (field in fields.copy())
 		{
 			switch (field.kind)
@@ -154,6 +178,78 @@ class ControlsMacro
 		// for (field in fields)
 		// 	trace(new haxe.macro.Printer().printField(field));
 
+		// Touch lookups are NOT generated here: they live as normal methods in
+		// Controls.hx (#if TOUCH_CONTROLS), so the macro only emits a plain call.
+
+		// Touch pad helpers used by the generated getters above. Only emitted on targets
+		// that actually have touch controls, and they only read live pads (the state and
+		// substate null their pads in destroy), so a destroyed pad is never dereferenced.
+		if (Context.defined("TOUCH_CONTROLS"))
+		{
+			fields.push({
+				name: "mobileControlsCheck",
+				access: [APrivate],
+				kind: FFun({
+					ret: macro : Bool,
+					params: [],
+					expr: macro {
+						final curState = funkin.backend.MusicBeatState.getState();
+						final curSubstate = funkin.backend.MusicBeatSubstate.instance;
+
+						if (curState != null)
+						{
+							if (curState.touchPad != null && curState.touchPad.checkStatus(id, state))
+								return true;
+							if (curState.mobileControls != null && curState.mobileControls.instance.checkStatus(id, state))
+								return true;
+						}
+
+						if (curSubstate != null)
+						{
+							if (curSubstate.touchPad != null && curSubstate.touchPad.checkStatus(id, state))
+								return true;
+							if (curSubstate.mobileControls != null && curSubstate.mobileControls.instance.checkStatus(id, state))
+								return true;
+						}
+
+						return false;
+					},
+					args: [
+						{name: "id", type: macro : mobile.funkin.backend.system.input.MobileInputID},
+						{name: "state", type: macro : mobile.funkin.backend.system.input.MobileInputManager.ButtonsStates}
+					]
+				}),
+				pos: Context.currentPos(),
+				doc: null,
+				meta: []
+			});
+
+			var touchHelper = function(helperName:String, stateConst:String)
+			{
+				fields.push({
+					name: helperName,
+					access: [APublic],
+					kind: FFun({
+						ret: macro : Bool,
+						params: [],
+						expr: {
+							final path = ["mobile", "funkin", "backend", "system", "input", "MobileInputManager", "ButtonsStates", stateConst];
+							macro return mobileControlsCheck(id, $p{path});
+						},
+						args: [{name: "id", type: macro : mobile.funkin.backend.system.input.MobileInputID}]
+					}),
+					pos: Context.currentPos(),
+					doc: null,
+					meta: []
+				});
+			};
+
+			touchHelper("mobileControlsPressed", "PRESSED");
+			touchHelper("mobileControlsJustPressed", "JUST_PRESSED");
+			touchHelper("mobileControlsJustReleased", "JUST_RELEASED");
+			touchHelper("mobileControlsReleased", "RELEASED");
+		}
+
 		_allControls = null;
 		_allInternalControls = null;
 		_allDevModeOnlyControls = null;
@@ -161,6 +257,7 @@ class ControlsMacro
 		_currentGamepadControls = null;
 		_keySet = null;
 		_internalMap = null;
+		_mobileIDMap = null;
 
 		return fields;
 	}
@@ -263,6 +360,8 @@ class ControlsMacro
 
 		var keyset: Null<String> = null;
 		var expr: Expr = null;
+		// Which FlxAction state this getter represents, also picks the touch helper name.
+		var stateName: Null<String> = null;
 		var metasToRemove = [];
 		for (meta in field.meta)
 		{
@@ -282,15 +381,19 @@ class ControlsMacro
 					}
 				case ":pressed":
 					keyset = extractString(meta.params[0]);
+					stateName = "Pressed";
 					expr = macro func($i{internalName}, PRESSED);
 				case ":justPressed":
 					keyset = extractString(meta.params[0]);
+					stateName = "JustPressed";
 					expr = macro func($i{internalName}, JUST_PRESSED);
 				case ":released":
 					keyset = extractString(meta.params[0]);
+					stateName = "Released";
 					expr = macro func($i{internalName}, RELEASED);
 				case ":justReleased":
 					keyset = extractString(meta.params[0]);
+					stateName = "JustReleased";
 					expr = macro func($i{internalName}, JUST_RELEASED);
 				case ":devModeOnly":
 					if (!_allDevModeOnlyControls.contains(shortName))
@@ -305,6 +408,13 @@ class ControlsMacro
 
 		for (meta in metasToRemove)
 			field.meta.remove(meta);
+
+		// A property without any @:pressed/@:justPressed/@:released/@:justReleased metadata
+		// is not a control (e.g. `Controls.touchC`). Registering it would push a `null`
+		// expression into `_currentControls`, and the macro's return value would then fail
+		// to decode ("Expected Array<Field> but got ...") because of that null.
+		if (expr == null)
+			return [];
 
 		if (_currentControls.exists(shortName))
 			_currentControls.get(shortName).push(expr);
@@ -333,15 +443,43 @@ class ControlsMacro
 		// Generated Code:
 		// inline function get_UI_UP(): Bool
 		//     return _uiUp.check(); or return Options.devMode && _uiUp.check(); depending if its dev mode
+		// Keyboard/gamepad check, optionally OR-ed with the on-screen button bound to the
+		// same control. The touch lookup itself lives in Controls.hx (plain source methods),
+		// the macro only emits `touchPressed(Control.X)` - the same `Control.X` shape the
+		// control binding above already generates.
+		var checkExpr:Expr = macro $i{internalName}.check();
+
+		if (Context.defined("TOUCH_CONTROLS") && stateName != null && _mobileIDMap != null && _mobileIDMap.exists(shortName))
+		{
+			final mobileID:String = _mobileIDMap.get(shortName);
+			final idExpr:Expr = Context.parse("mobile.funkin.backend.system.input.MobileInputID." + mobileID, Context.currentPos());
+
+			checkExpr = switch (stateName)
+			{
+				case "Pressed":
+					macro ($checkExpr || mobileControlsPressed($idExpr));
+				case "JustPressed":
+					macro ($checkExpr || mobileControlsJustPressed($idExpr));
+				case "Released":
+					macro ($checkExpr || mobileControlsReleased($idExpr));
+				case "JustReleased":
+					macro ($checkExpr || mobileControlsJustReleased($idExpr));
+				default:
+					checkExpr;
+			}
+		}
+
+		final getterExpr:Expr = _allDevModeOnlyControls.contains(shortName)
+			? (macro return Options.devMode && $checkExpr)
+			: (macro return $checkExpr);
+
 		var getField: Field = {
 			name: "get_" + name,
 			access: [APrivate, AInline],
 			kind: FFun({
 				ret: macro : Bool,
 				params: [],
-				expr: _allDevModeOnlyControls.contains(shortName) ?
-					(macro return Options.devMode && $i{internalName}.check()) :
-					(macro return $i{internalName}.check()),
+				expr: getterExpr,
 				args: []
 			}),
 			pos: field.pos,

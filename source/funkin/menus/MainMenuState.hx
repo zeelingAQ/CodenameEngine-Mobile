@@ -87,6 +87,8 @@ class MainMenuState extends MusicBeatState
 		add(versionText);
 
 		changeItem();
+		
+		addTouchPad('UP_DOWN', 'A_B_M_E');
 
 		devModeWarning = new FunkinText(0, FlxG.height - 50, 1280, "You have to enable DEVELOPER MODE in the miscellaneous settings!", 24);
 		devModeWarning.alignment = CENTER;
@@ -107,7 +109,7 @@ class MainMenuState extends MusicBeatState
 		if (!selectedSomethin)
 		{
 			if (canAccessDebugMenus) {
-				if (controls.DEV_ACCESS) {
+				if (controls.DEV_ACCESS #if TOUCH_CONTROLS || touchPad.buttonE.justPressed #end) {
 					persistentUpdate = false;
 					persistentDraw = true;
 					openSubState(new funkin.editors.EditorPicker());
@@ -143,7 +145,7 @@ class MainMenuState extends MusicBeatState
 				FlxG.switchState(new TitleState());
 
 			#if MOD_SUPPORT
-			if (controls.SWITCHMOD || (FlxG.mouse.justPressed && versionText != null && FlxG.mouse.overlaps(versionText))) {
+			if (controls.SWITCHMOD #if TOUCH_CONTROLS || touchPad.buttonM.justPressed #end /*|| (FlxG.mouse.justPressed && versionText != null && FlxG.mouse.overlaps(versionText))*/) {
 				openSubState(new ModSwitchMenu());
 				persistentUpdate = false;
 				persistentDraw = true;
@@ -153,7 +155,7 @@ class MainMenuState extends MusicBeatState
 			if (controls.ACCEPT)
 				selectItem();
 
-			if (FlxG.mouse.justPressed && menuItems != null) {
+			/*if (FlxG.mouse.justPressed && menuItems != null) {
 				for (index => sprite in menuItems.members) {
 					if (FlxG.mouse.overlaps(sprite)) {
 						if (curSelected != index) changeItem(index - curSelected);
@@ -161,7 +163,7 @@ class MainMenuState extends MusicBeatState
 						break;
 					}
 				}
-			}
+			}*/
 		}
 
 		super.update(elapsed);
@@ -174,6 +176,12 @@ class MainMenuState extends MusicBeatState
 		}
 	}
 
+	override function closeSubState() {
+		super.closeSubState();
+		removeTouchPad();
+		addTouchPad('UP_DOWN', 'A_B_M_E');
+	}
+	
 	public override function switchTo(nextState:FlxState):Bool {
 		try {
 			menuItems.forEach(function(spr:FlxSprite) {

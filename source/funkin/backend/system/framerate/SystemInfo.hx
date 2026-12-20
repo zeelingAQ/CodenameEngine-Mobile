@@ -1,6 +1,10 @@
 package funkin.backend.system.framerate;
 
 import funkin.backend.system.Logs;
+#if android
+import android.os.Build;
+import android.os.Build.VERSION;
+#end
 #if (windows || mac)
 import funkin.backend.utils.native.HiddenProcess;
 #end
@@ -108,7 +112,7 @@ class SystemInfo extends FramerateCategory {
 
 				cpuName = process.stdout.readAll().toString().trim().split("\n")[1].trim();
 			}
-			#elseif mac
+			#elseif (mac || ios)
 			var process = new HiddenProcess("sysctl -a | grep brand_string"); // Somehow this isn't able to use the args but it still works
 			if (process.exitCode() != 0) throw 'Could not fetch CPU information';
 
@@ -126,6 +130,8 @@ class SystemInfo extends FramerateCategory {
 					break;
 				}
 			}
+			#elseif android
+			cpuName = (VERSION.SDK_INT >= VERSION_CODES.S) ? Build.SOC_MODEL : Build.HARDWARE;
 			#end
 		} catch (e) {
 			Logs.error('Unable to grab CPU Name: $e');
