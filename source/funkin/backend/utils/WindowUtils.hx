@@ -77,8 +77,14 @@ final class WindowUtils {
 	 * Resets the window icon to the application or mod default icons.
 	**/
 	public static function resetIcon() {
-		if (Flags.modIconImages.length == 0) Lib.application.window.setIcon(null);
-		else Lib.application.window.setIcons(Flags.modIconImages);
+		if (Flags.modIconImages.length == 0) {
+			Lib.application.window.setIcon(null);
+			return;
+		}
+		// lime 的 Window.setIcons 只在部分分支存在，用反射调用，避免非 fork lime 编译报错
+		var win:Dynamic = Lib.application.window;
+		if (Reflect.hasField(win, "setIcons")) Reflect.callMethod(win, Reflect.field(win, "setIcons"), [Flags.modIconImages]);
+		else win.setIcon(Flags.modIconImages[0]);
 	}
 
 	/**
