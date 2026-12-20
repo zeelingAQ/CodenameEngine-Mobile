@@ -421,15 +421,23 @@ class Flags {
 		if (compIcons.length > 0) MOD_ICONS = compIcons;
 
 		modIconImages = [];
+		#if !mobile
+		// 桌面才需要窗口图标：Android 上 Image.fromBytes 会返回 null（且没有窗口图标概念），
+		// 原来直接把 null 塞进数组，sort 里读 a.width 就 Null Object Reference 崩在启动。
 		var path:String;
 		for (icon in MOD_ICONS) {
 			if (Assets.exists(icon)) path = icon;
 			else if (!Assets.exists(path = Paths.image(icon))) continue;
 
-			modIconImages.push(Image.fromBytes(Assets.getBytes(path)));
+			final img = Image.fromBytes(Assets.getBytes(path));
+			if (img != null) modIconImages.push(img);
 		}
 
-		modIconImages.sort((a:Image, b:Image) -> Math.max(a.width, a.height) < Math.max(b.width, b.height) ? 1 : -1);
+		modIconImages.sort((a:Image, b:Image) -> {
+			if (a == null || b == null) return 0;
+			return Math.max(a.width, a.height) < Math.max(b.width, b.height) ? 1 : -1;
+		});
+		#end
 	}
 
 	public static function loadFromDatas(datas:Array<String>):Map<String, String> {

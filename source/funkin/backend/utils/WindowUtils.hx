@@ -77,6 +77,9 @@ final class WindowUtils {
 	 * Resets the window icon to the application or mod default icons.
 	**/
 	public static function resetIcon() {
+		#if mobile
+		return; // Android 没有窗口图标，且 lime 的 Android backend 对 setIcon 支持不全
+		#end
 		if (Flags.modIconImages.length == 0) {
 			Lib.application.window.setIcon(null);
 			return;
@@ -102,6 +105,7 @@ final class WindowUtils {
 		FlxG.width = FlxG.initialWidth = width;
 		FlxG.height = FlxG.initialHeight = height;
 
+		#if !mobile
 		if (updateWindow) {
 			final window = Lib.application.window;
 			final scale = MathUtil.minSmart(window.display.bounds.width / width, window.display.bounds.height / height, 1.0);
@@ -112,6 +116,7 @@ final class WindowUtils {
 				Std.int(window.display.safeArea.y + (window.display.safeArea.height - window.height) * 0.5)
 			);
 		}
+		#end
 
 		if (FlxG.scaleMode != null) FlxG.scaleMode.onMeasure(width, height);
 	}
@@ -133,15 +138,22 @@ final class WindowUtils {
 	public static function setWindow(?title:String, ?image:String) {
 		WindowUtils.title = title != null ? title : (Flags.WINDOW_TITLE_USE_MOD_NAME ? Flags.MOD_NAME : Flags.TITLE);
 
-		if (image != null && Assets.exists(image = Paths.image(image)))
-			Lib.application.window.setIcon(Image.fromBytes(Assets.getBytes(image)));
+		#if !mobile
+		if (image != null && Assets.exists(image = Paths.image(image))) {
+			final img = Image.fromBytes(Assets.getBytes(image));
+			if (img != null) Lib.application.window.setIcon(img);
+		}
+		#end
 	}
 
 	/**
 	 * Updates the window title to have the current title and prefix/suffix.
 	**/
-	public static inline function updateTitle()
+	public static function updateTitle() {
+		#if !mobile
 		Lib.application.window.title = '$prefix$title$suffix';
+		#end
+	}
 
 	// backwards compat
 	@:noCompletion public static var endfix(get, set):String;
