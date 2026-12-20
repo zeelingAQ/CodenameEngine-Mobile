@@ -828,7 +828,7 @@ class PlayState extends MusicBeatState
 
 		generateSong(SONG);
 
-		for(noteType in SONG.noteTypes) {
+		if (SONG.noteTypes != null) for(noteType in SONG.noteTypes) {
 			var scriptPath = Paths.script('data/notes/${noteType}');
 			if (Assets.exists(scriptPath) && !scripts.contains(scriptPath)) {
 				var script = Script.create(scriptPath);

@@ -183,6 +183,7 @@ class Chart {
 			fromMods: Paths.assetsTree.existsSpecific(chartPath, "TEXT", MODS)
 		};
 
+		final chartFromMods:Bool = Paths.assetsTree.existsSpecific(chartPath, "TEXT", MODS);
 		var valid:Bool = true, namePrint = '$songName $difficulty' + ((variant != null && variant != '') ? ' ($variant)' : '');
 		if (!Assets.exists(chartPath)) {
 			Logs.warn('Chart file was not found for "$namePrint" in path: $chartPath');
@@ -217,6 +218,16 @@ class Chart {
 				}
 
 				base = data;
+				// 手写/工具转换的 codename 谱面常常缺字段（noteTypes 缺了会让 PlayState 里 for 迭代 null 直接崩）
+				var cd:Dynamic = cast base;
+				if (cd.noteTypes == null) cd.noteTypes = [];
+				if (cd.events == null) cd.events = [];
+				if (cd.strumLines == null) cd.strumLines = [];
+				if (cd.meta == null) cd.meta = {name: null};
+				if (cd.scrollSpeed == null) cd.scrollSpeed = Flags.DEFAULT_SCROLL_SPEED;
+				if (cd.stage == null) cd.stage = Flags.DEFAULT_STAGE;
+				if (cd.fromMods == null) cd.fromMods = chartFromMods;
+				if (cd.codenameChart == null) cd.codenameChart = true;
 			case PSYCH_NEW: PsychParser.parse(data, base);
 			case VSLICE: Logs.trace("Couldn't parse V-Slice chart because it's not supported on runtime, it MUST be imported and converted in the new song editor window.", ERROR, RED);
 			case LEGACY: FNFLegacyParser.parse(data, base);
