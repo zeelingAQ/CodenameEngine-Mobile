@@ -224,7 +224,8 @@ class StrumLine extends FlxTypedGroup<Strum> {
 
 	public override function draw() {
 		super.draw();
-		notes.cameras = cameras;
+		// 只在 cameras 变化时才重新赋值, 省掉每帧一次属性写入/数组比较
+		if (notes.cameras != cameras) notes.cameras = cameras;
 		notes.draw();
 	}
 

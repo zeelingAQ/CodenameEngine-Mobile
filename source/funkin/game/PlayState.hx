@@ -1494,6 +1494,9 @@ class PlayState extends MusicBeatState
 	private var missesStr:String = null;
 	private var accuracyStr:String = null;
 
+	@:noCompletion @:dox(hide) private var __lastAccText:String = null;
+	@:noCompletion @:dox(hide) private var __lastAccColor:Int = -1;
+
 	dynamic function updateRatingStuff() {
 		if (curRating == null)
 			curRating = new ComboRating(0, "[N/A]", 0xFF888888);
@@ -1518,14 +1521,19 @@ class PlayState extends MusicBeatState
 			accuracyStr = TEXT_GAME_ACCURACY.format([curAccuracy < 0 ? "-%" : '${CoolUtil.quantize(curAccuracy * 100, 100)}%', curRating.rating]);
 		}
 
-		@:privateAccess {
-			accFormat.format.color = curRating.color;
-			accuracyTxt.text = accuracyStr;
+		// 文本和评级颜色都没变时, 别每帧去改 _formatRanges(会拖 FlxText 重新排版)
+		if (__lastAccText != accuracyStr || __lastAccColor != curRating.color) {
+			__lastAccText = accuracyStr;
+			__lastAccColor = curRating.color;
+			@:privateAccess {
+				accFormat.format.color = curRating.color;
+				accuracyTxt.text = accuracyStr;
 
-			for (i => frmtRange in accuracyTxt._formatRanges) if (frmtRange.format == accFormat) {
-				accuracyTxt._formatRanges[i].range.start = accuracyTxt.text.length - curRating.rating.length;
-				accuracyTxt._formatRanges[i].range.end = accuracyTxt.text.length;
-				break;
+				for (i => frmtRange in accuracyTxt._formatRanges) if (frmtRange.format == accFormat) {
+					accuracyTxt._formatRanges[i].range.start = accuracyTxt.text.length - curRating.rating.length;
+					accuracyTxt._formatRanges[i].range.end = accuracyTxt.text.length;
+					break;
+				}
 			}
 		}
 
