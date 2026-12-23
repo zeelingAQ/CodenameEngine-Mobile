@@ -1,6 +1,8 @@
 name: Android Builds (Linux)
+# ubuntu runner fallback: macos-26 队列经常超时被取消
 
 on:
+  push:
   workflow_dispatch:
 
 env:
